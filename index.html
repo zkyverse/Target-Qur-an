@@ -12,10 +12,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
     <title>TargetQur'an - Tracker Hafalan & Ibadah Muslim</title>
-    <link rel="icon" type="image/png" href="https://i.ibb.co.com/JWhCMR9f/favicon-png.jpg">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
     <meta name="description" content="Aplikasi Muslim All-in-One: Tracker Hafalan Qur'an, Doa Harian, Jadwal Sholat.">
     <meta name="theme-color" content="#10b981">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="TargetQur'an">
 
     <script src="https://cdn.jsdelivr.net/npm/promise-polyfill@8/dist/polyfill.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/whatwg-fetch@3.6.2/dist/fetch.umd.min.js"></script>
@@ -3013,6 +3020,8 @@
                             </div>
                         </div>
 
+                        ${renderProfilInstallCard()}
+
                         <div class="text-center pt-8 pb-4">
                              <p class="text-[10px] font-bold text-slate-400">© 2026 Pandu Rizky Prasistyo</p>
                              <p class="text-[9px] text-slate-300 mt-0.5">Partner: Fitranda Maulana</p>
@@ -4494,6 +4503,120 @@ window.resetTasbih = function() {
     saveTasbihState();
     renderTasbihUI();
 };
+
+// ==========================================
+// FITUR INSTAL APLIKASI (PWA)
+// ==========================================
+let deferredInstallPrompt = null;
+let isPWAInstalled = (
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+);
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+}
+
+window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (typeof activeTab !== 'undefined' && activeTab === 'profil') {
+        renderProfil(document.getElementById('content-area'));
+    }
+});
+
+window.addEventListener('appinstalled', function() {
+    isPWAInstalled = true;
+    deferredInstallPrompt = null;
+    if (typeof activeTab !== 'undefined' && activeTab === 'profil') {
+        renderProfil(document.getElementById('content-area'));
+    }
+});
+
+function renderProfilInstallCard() {
+    if (isPWAInstalled) return '';
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    const subtitle = deferredInstallPrompt
+        ? 'Pasang langsung ke layar utama HP'
+        : (isIOS ? 'Tambah ke Layar Utama Safari' : 'Pasang sebagai aplikasi di HP');
+
+    return `
+        <div id="profil-install-card" class="mt-3 p-3.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 shadow-sm flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <img src="/pwa-192x192.png" onerror="this.src='https://i.ibb.co.com/JWhCMR9f/favicon-png.jpg'" alt="Logo TargetQur'an" class="w-10 h-10 rounded-xl object-cover shadow-sm border border-white shrink-0">
+                <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-slate-800 truncate">Instal Aplikasi</p>
+                    <p class="text-[10px] text-slate-500 font-medium truncate">${subtitle}</p>
+                </div>
+            </div>
+            <button type="button" onclick="triggerPWAInstall()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold shadow-sm transition-all flex items-center gap-1.5 shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                <span>Instal</span>
+            </button>
+        </div>
+    `;
+}
+
+window.toggleInstallGuideModal = function(show) {
+    const modal = document.getElementById('install-guide-modal');
+    if (!modal) return;
+    if (show) {
+        const bodyEl = document.getElementById('install-guide-steps');
+        const openTabEl = document.getElementById('install-open-tab-link');
+        const isInIframe = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+
+        if (openTabEl) openTabEl.classList.toggle('hidden', !isInIframe);
+        if (bodyEl) {
+            if (isInIframe) {
+                bodyEl.innerHTML = `
+                    <p>Anda sedang membuka aplikasi di mode pratinjau. Agar menu <b>Instal aplikasi</b> Chrome aktif:</p>
+                    <ol class="list-decimal ml-4 space-y-1.5 mt-2">
+                        <li>Tekan tombol <b>Buka di Tab Baru</b> di bawah.</li>
+                        <li>Di Chrome, ketuk menu titik tiga (<b>⋮</b>) di pojok kanan atas.</li>
+                        <li>Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.</li>
+                    </ol>`;
+            } else if (isIOS) {
+                bodyEl.innerHTML = `
+                    <ol class="list-decimal ml-4 space-y-1.5">
+                        <li>Buka halaman ini lewat browser <b>Safari</b>.</li>
+                        <li>Ketuk ikon <b>Bagikan (Share)</b> di bagian bawah layar.</li>
+                        <li>Gulir ke bawah lalu pilih <b>Tambahkan ke Layar Utama (Add to Home Screen)</b>.</li>
+                    </ol>`;
+            } else {
+                bodyEl.innerHTML = `
+                    <ol class="list-decimal ml-4 space-y-1.5">
+                        <li>Ketuk menu titik tiga (<b>⋮</b>) di pojok kanan atas browser Chrome.</li>
+                        <li>Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.</li>
+                        <li>Konfirmasi <b>Instal</b> agar ikon TargetQur'an muncul di layar utama HP.</li>
+                    </ol>`;
+            }
+        }
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+};
+
+window.triggerPWAInstall = async function() {
+    if (deferredInstallPrompt) {
+        try {
+            await deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                isPWAInstalled = true;
+                deferredInstallPrompt = null;
+                if (typeof activeTab !== 'undefined' && activeTab === 'profil') {
+                    renderProfil(document.getElementById('content-area'));
+                }
+            }
+            return;
+        } catch (e) {}
+    }
+    window.toggleInstallGuideModal(true);
+};
 // ==========================================
         // FITUR NOTIFIKASI SHOLAT 
         // ==========================================
@@ -4507,8 +4630,8 @@ window.resetTasbih = function() {
             const notifTitle = `🕌 Waktunya Sholat ${prayerName}!`;
             const notifOptions = {
                 body: `Telah masuk waktu sholat ${prayerName} (${timeStr}) untuk wilayah ${loc} dan sekitarnya.`,
-                icon: "https://i.ibb.co.com/JWhCMR9f/favicon-png.jpg", // Logo aplikasimu
-                badge: "https://i.ibb.co.com/JWhCMR9f/favicon-png.jpg",
+                icon: "/pwa-192x192.png", // Logo aplikasimu
+                badge: "/pwa-192x192.png",
                 vibrate: [200, 100, 200] // Efek getar
             };
 
@@ -4533,7 +4656,7 @@ window.resetTasbih = function() {
                     } else {
                         new Notification("TargetQur'an", {
                             body: "Notifikasi sholat berhasil diaktifkan!", 
-                            icon: "https://i.ibb.co.com/JWhCMR9f/favicon-png.jpg"
+                            icon: "/pwa-192x192.png"
                         });
                         if(activeTab === 'profil') renderProfil(document.getElementById('content-area'));
                     }
@@ -4553,6 +4676,7 @@ window.resetTasbih = function() {
         const _oldToggleMonthly = window.toggleMonthlyModal;
         const _oldToggleKiblat = window.toggleKiblat;
         const _oldToggleTasbih = window.toggleTasbihModal;
+        const _oldToggleInstallGuide = window.toggleInstallGuideModal;
         const _oldOpenModal = window.openModal;
         const _oldOpenDoa = window.openDoaModal;
         const _oldOpenHadith = window.openHadithBook;
@@ -4576,6 +4700,7 @@ window.resetTasbih = function() {
         window.toggleMonthlyModal = smartToggle(_oldToggleMonthly, 'jadwal_sebulan');
         window.toggleKiblat = smartToggle(_oldToggleKiblat, 'kiblat');
         window.toggleTasbihModal = smartToggle(_oldToggleTasbih, 'tasbih');
+        window.toggleInstallGuideModal = smartToggle(_oldToggleInstallGuide, 'instal');
 
         window.openModal = async function(surah, isTracker, targetVerse = null) { 
             history.pushState({modal: 'quran'}, "", "#baca_quran"); 
@@ -4682,6 +4807,27 @@ window.resetTasbih = function() {
                 <p id="tasbih-total" class="text-sm font-extrabold text-slate-700 font-mono">0</p>
             </div>
             <button type="button" onclick="resetTasbih()" class="px-3.5 py-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-[11px] font-bold active:scale-95 transition-transform">Reset Hitungan</button>
+        </div>
+    </div>
+</div>
+<div id="install-guide-modal" class="fixed inset-0 bg-slate-900/80 hidden items-center justify-center modal-overlay p-5 z-[118]">
+    <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl relative border border-slate-100">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <img src="/pwa-192x192.png" onerror="this.src='https://i.ibb.co.com/JWhCMR9f/favicon-png.jpg'" alt="Logo TargetQur'an" class="w-10 h-10 rounded-xl object-cover shadow-sm border border-emerald-100">
+                <div>
+                    <h3 class="font-extrabold text-slate-800 text-base leading-tight">Instal TargetQur'an</h3>
+                    <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Aplikasi Layar Utama</p>
+                </div>
+            </div>
+            <button type="button" onclick="toggleInstallGuideModal(false)" aria-label="Tutup Panduan Instal" class="p-2 bg-slate-100 rounded-xl text-slate-500 hover:bg-slate-200 active:scale-95 transition-transform">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        <div id="install-guide-steps" class="bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs text-slate-600 leading-relaxed mb-4"></div>
+        <div class="space-y-2">
+            <a id="install-open-tab-link" href="/Target_Quran_App.html" target="_blank" rel="noopener noreferrer" class="hidden w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs text-center shadow-sm transition-all block">Buka di Tab Baru Chrome</a>
+            <button type="button" onclick="toggleInstallGuideModal(false)" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors">Mengerti</button>
         </div>
     </div>
 </div>
